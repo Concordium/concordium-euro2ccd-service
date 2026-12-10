@@ -289,7 +289,7 @@ async fn main() -> anyhow::Result<()> {
         .get_block_chain_parameters(v2::BlockIdentifier::LastFinal)
         .await?;
     let mut seq_number = node_client
-        .get_next_update_sequence_numbers(parameters.block_hash)
+        .get_next_update_sequence_numbers(v2::BlockIdentifier::LastFinal)
         .await?
         .response
         .micro_ccd_per_euro;

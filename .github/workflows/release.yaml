@@ -1,4 +1,4 @@
-name: Build and Push Database Exporter
+name: Release
 
 on:
   push:
@@ -9,7 +9,9 @@ env:
   UBUNTU_VERSION: '22.04'
   RUST_IMAGE_TAG: '1.85.1'
   OUTFILE: "s3://eur2ccd.concordium.com/concordium-eur2ccd_${{ github.ref_name }}_amd64.deb"
-  IAM_ROLE: "arn:aws:iam::192549843005:role/github_eur2ccd" 
+  IAM_ROLE: "arn:aws:iam::192549843005:role/github_eur2ccd"
+  IMAGE: "053828498583.dkr.ecr.eu-central-1.amazonaws.com/concordium-eur2ccd:${{ github.ref_name }}"
+  ECR_PUSH_ROLE: "arn:aws:iam::053828498583:role/github-actions-ecr-push-concordium-eur2ccd"
 
 permissions:
   id-token: write
@@ -37,14 +39,12 @@ jobs:
           aws-region: "eu-west-1"
           role-to-assume: ${{ env.IAM_ROLE }}
           role-session-name: ReleaseEur2ccdSession
-      
+
       - name: Get version from cargo.toml
         run: |
           VERSION=$(yq .package.version Cargo.toml)
-          echo "::notice FULL_IMAGE_TAG=${FULL_IMAGE_TAG}"
-          # Make sure the image does not exist. Abort if we can retrieve any metadata.
           if [ ! "${{ env.EUR2CCD_VERSION }}" = "$VERSION" ]; then
-             echo "::error ${{ github.ref_name }} does not match ${{ env.SERVICE_NAME }}/${VERSION}."
+             echo "::error ${{ github.ref_name }} does not match version ${VERSION}."
              exit 1
           fi
 
@@ -56,7 +56,7 @@ jobs:
           if [ $ec -eq "0" ]; then
               echo "Objects found ${{env.OUTFILE}}"
               exit 1
-          elif [ $ec -ne "1"]; then
+          elif [ $ec -ne "1" ]; then
               echo "$output"
           fi
 
@@ -69,4 +69,40 @@ jobs:
 
       - name: Publish
         run: |
-          aws s3 cp concordium-eur2ccd_${{ env.EUR2CCD_VERSION }}_amd64.deb ${{ env.OUTFILE }} 
+          aws s3 cp concordium-eur2ccd_${{ env.EUR2CCD_VERSION }}_amd64.deb ${{ env.OUTFILE }}
+
+  release-image:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          submodules: recursive
+
+      - name: Get version from cargo.toml
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(yq .package.version Cargo.toml)
+          if [ ! "${TAG%%-*}" = "$VERSION" ]; then
+             echo "::error ${TAG} does not match version ${VERSION}."
+             exit 1
+          fi
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: "eu-central-1"
+          role-to-assume: ${{ env.ECR_PUSH_ROLE }}
+          role-session-name: ReleaseEur2ccdImageSession
+
+      - name: Log in to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push
+        run: |
+          set -euxo pipefail
+          docker build -t "${{ env.IMAGE }}" .
+          docker push "${{ env.IMAGE }}"

@@ -1,5 +1,10 @@
 # Unreleased changes
 
+# 0.8.4
+
+- Read the initial update sequence number at the last finalized block, so the service starts behind a load balancer with several nodes.
+- Publish a Docker image on release.
+
 # 0.8.3
 
 - Confirm a sent update by its sequence number at the last finalized block, instead of by its transaction status.

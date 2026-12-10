@@ -12,6 +12,23 @@ To build for production, use:
 
 `cargo build --release`:
 
+## Docker
+A release publishes the image `concordium-eur2ccd:<tag>`. To build it locally, check out the submodules and use:
+
+`docker build -t concordium-eur2ccd .`
+
+The image is configured with the environment variables below, for example a dry run against a public node:
+
+```
+docker run --rm -p 8112:8112 \
+  -e EUR2CCD_DRY_RUN=1 \
+  -e EUR2CCD_SERVICE_COIN_GECKO=1 \
+  -e EUR2CCD_SERVICE_NODE=https://grpc.testnet.concordium.com:20000 \
+  concordium-eur2ccd
+```
+
+The service runs as user 10001 in `/var/lib/concordium-eur2ccd-service`. Mount a volume there to keep `update.lockfile` across restarts.
+
 ## Parameters:
 Explanations of all parameters can be seen by using the help flag, i.e. `cargo run -- --help` or `./euro2ccd-service --help`:
 
